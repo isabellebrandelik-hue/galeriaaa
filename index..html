@@ -1,0 +1,1655 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Galeria Virtual 3D — Fauna, Flora e a Mulher</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Three.js (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        nightBg: '#040806',
+                        forestDark: '#0b1911',
+                        forestMid: '#153020',
+                        leafGreen: '#2e7d32',
+                        barkBrown: '#4a2e1b',
+                        neonPurple: '#e040fb',
+                        neonLime: '#39ff14',
+                        neonCyan: '#00f5d4',
+                        creamLight: '#f6efe4'
+                    },
+                    fontFamily: {
+                        display: ['"Cinzel Decorative"', 'serif'],
+                        serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+                        sans: ['"Plus Jakarta Sans"', 'sans-serif']
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #040806;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            color: #f6efe4;
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+            cursor: grab;
+        }
+
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+
+        .glass-hud {
+            background: linear-gradient(155deg, rgba(11, 25, 17, 0.84), rgba(20, 14, 28, 0.86));
+            border: 1px solid rgba(224, 64, 251, 0.28);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.72), inset 0 0 18px rgba(57, 255, 20, 0.06);
+        }
+
+        .key-cap {
+            transition: all 0.14s ease;
+        }
+
+        .key-cap.active {
+            background: linear-gradient(135deg, #2e7d32, #e040fb);
+            color: #ffffff;
+            border-color: #39ff14;
+            transform: translateY(1px) scale(1.06);
+            box-shadow: 0 0 14px rgba(57, 255, 20, 0.55);
+        }
+
+        [contenteditable="true"] {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        [contenteditable="true"]:focus {
+            outline: none;
+            background-color: rgba(224, 64, 251, 0.14);
+            border-radius: 10px;
+            box-shadow: 0 0 0 2px rgba(57, 255, 20, 0.7);
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(11, 25, 17, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(#2e7d32, #e040fb);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- CONTAINER 3D DA FLORESTA NOTURNA -->
+    <div id="canvas-container"></div>
+
+    <!-- NOTIFICAÇÃO TOAST -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 glass-hud px-5 py-2.5 rounded-full flex items-center gap-2.5 opacity-0 pointer-events-none transition-all duration-300 -translate-y-3">
+        <i data-lucide="sparkles" class="w-4 h-4 text-neonLime"></i>
+        <span id="toast-msg" class="text-xs sm:text-sm font-medium text-creamLight">Alteração salva</span>
+    </div>
+
+    <!-- BARRA SUPERIOR DE INFORMAÇÕES E CONTROLES WASD -->
+    <header class="fixed top-0 left-0 right-0 z-30 px-4 sm:px-7 py-3.5 flex flex-wrap items-center justify-between gap-3 pointer-events-none">
+        <div class="glass-hud rounded-full px-4 py-2 flex items-center gap-3 pointer-events-auto">
+            <div class="w-8 h-8 rounded-full bg-gradient-to-br from-leafGreen to-neonPurple flex items-center justify-center text-white shadow">
+                <i data-lucide="trees" class="w-4 h-4"></i>
+            </div>
+            <div>
+                <h1 class="font-serif italic text-base sm:text-lg leading-tight text-creamLight">Fauna, Flora e a Mulher</h1>
+                <p id="hud-location" class="text-[10px] uppercase tracking-[0.22em] text-neonCyan">Floresta Noturna • Conexão entre Texturas</p>
+            </div>
+        </div>
+
+        <!-- Indicador Interativo W A S D -->
+        <div class="hidden md:flex items-center gap-3 glass-hud rounded-full px-4 py-2 pointer-events-auto">
+            <span class="text-[11px] uppercase tracking-wider text-creamLight/80">Nadar / Mover:</span>
+            <div class="flex items-center gap-1.5">
+                <kbd id="key-w" class="key-cap w-7 h-7 rounded-lg bg-forestDark/90 border border-creamLight/25 text-xs font-bold flex items-center justify-center">W</kbd>
+                <kbd id="key-a" class="key-cap w-7 h-7 rounded-lg bg-forestDark/90 border border-creamLight/25 text-xs font-bold flex items-center justify-center">A</kbd>
+                <kbd id="key-s" class="key-cap w-7 h-7 rounded-lg bg-forestDark/90 border border-creamLight/25 text-xs font-bold flex items-center justify-center">S</kbd>
+                <kbd id="key-d" class="key-cap w-7 h-7 rounded-lg bg-forestDark/90 border border-creamLight/25 text-xs font-bold flex items-center justify-center">D</kbd>
+            </div>
+            <span class="text-[11px] text-creamLight/70 border-l border-creamLight/15 pl-3">Arraste para olhar • Clique nas molduras</span>
+        </div>
+    </header>
+
+    <!-- CONTROLES DIRECIONAIS PARA TOUCH / MOBILE -->
+    <div class="fixed bottom-24 left-4 z-30 flex md:hidden flex-col items-center gap-1.5">
+        <button id="btn-move-w" class="w-11 h-11 rounded-2xl glass-hud flex items-center justify-center text-creamLight active:scale-95" aria-label="Frente">
+            <i data-lucide="chevron-up" class="w-5 h-5"></i>
+        </button>
+        <div class="flex items-center gap-1.5">
+            <button id="btn-move-a" class="w-11 h-11 rounded-2xl glass-hud flex items-center justify-center text-creamLight active:scale-95" aria-label="Esquerda">
+                <i data-lucide="chevron-left" class="w-5 h-5"></i>
+            </button>
+            <button id="btn-move-s" class="w-11 h-11 rounded-2xl glass-hud flex items-center justify-center text-creamLight active:scale-95" aria-label="Trás">
+                <i data-lucide="chevron-down" class="w-5 h-5"></i>
+            </button>
+            <button id="btn-move-d" class="w-11 h-11 rounded-2xl glass-hud flex items-center justify-center text-creamLight active:scale-95" aria-label="Direita">
+                <i data-lucide="chevron-right" class="w-5 h-5"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- PAINEL LATERAL DA OBRA SELECIONADA NA ÁRVORE -->
+    <aside id="artwork-drawer" class="fixed top-20 right-4 sm:right-6 bottom-24 w-[calc(100vw-2rem)] sm:w-[390px] z-40 glass-hud rounded-3xl p-5 sm:p-6 flex flex-col justify-between transition-all duration-300 translate-x-[120%] opacity-0 pointer-events-none">
+        <div class="overflow-y-auto pr-1 flex-1">
+            <!-- Cabeçalho do Painel -->
+            <div class="flex items-center justify-between mb-4">
+                <span id="drawer-badge" class="text-[11px] uppercase tracking-[0.25em] text-neonLime font-semibold">01. Semente</span>
+                <button onclick="closeArtworkDrawer()" class="p-2 rounded-full bg-forestDark/80 hover:bg-neonPurple/30 border border-creamLight/15 text-creamLight transition cursor-pointer" title="Fechar">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Moldura Interativa para Upload / Visualização -->
+            <div class="relative rounded-2xl p-1.5 bg-gradient-to-br from-leafGreen via-neonPurple to-neonCyan mb-4 shadow-xl">
+                <div class="relative aspect-[4/3] w-full rounded-xl bg-forestDark overflow-hidden flex items-center justify-center group">
+                    <input type="file" id="drawer-file-input" accept="image/*" class="hidden" onchange="handleDrawerImageUpload(event)">
+                    <img id="drawer-preview-img" src="" alt="Obra da Árvore" class="w-full h-full object-cover">
+
+                    <div class="absolute inset-0 bg-nightBg/75 opacity-0 group-hover:opacity-100 transition-opacity flex flex-wrap items-center justify-center gap-2.5 p-3">
+                        <button onclick="triggerDrawerUpload()" class="px-3.5 py-2 rounded-full bg-leafGreen hover:bg-leafGreen/80 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+                            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                            <span>Enviar Foto</span>
+                        </button>
+                        <button onclick="openLightboxFromDrawer()" class="px-3.5 py-2 rounded-full bg-neonPurple/80 hover:bg-neonPurple text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+                            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                            <span>Ampliar</span>
+                        </button>
+                        <button id="drawer-reset-img-btn" onclick="resetCurrentTreeImage()" class="hidden px-3 py-2 rounded-full bg-forestDark border border-creamLight/25 text-creamLight text-xs flex items-center gap-1 cursor-pointer">
+                            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                            <span>Padrão</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Título Editável -->
+            <div class="mb-3">
+                <span class="text-[10px] uppercase tracking-[0.2em] text-neonCyan block mb-1">Título (clique para editar)</span>
+                <h2 id="drawer-title" contenteditable="true" class="font-serif text-2xl sm:text-3xl font-semibold text-creamLight px-2 py-1 leading-tight">
+                    A Semente Originária
+                </h2>
+            </div>
+
+            <!-- Descrição Editável -->
+            <div>
+                <span class="text-[10px] uppercase tracking-[0.2em] text-neonCyan block mb-1">Descrição do Trabalho (clique para editar)</span>
+                <p id="drawer-desc" contenteditable="true" class="text-sm text-creamLight/85 leading-relaxed font-light px-2 py-1.5 min-h-[100px]">
+                    Estudo inicial das texturas orgânicas que conectam o solo fértil, as sementes botânicas e a pele humana.
+                </p>
+            </div>
+        </div>
+
+        <!-- Navegação Rápida Entre as Árvores -->
+        <div class="pt-4 mt-4 border-t border-creamLight/15 flex items-center justify-between gap-2">
+            <button onclick="navigateTree(-1)" class="px-3.5 py-2 rounded-full bg-forestDark/90 hover:bg-leafGreen/40 border border-creamLight/20 text-xs font-medium flex items-center gap-1.5 cursor-pointer">
+                <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+                <span>Anterior</span>
+            </button>
+            <button onclick="saveCurrentDrawerEdits(true)" class="px-4 py-2 rounded-full bg-gradient-to-r from-leafGreen to-neonPurple text-white text-xs font-semibold flex items-center gap-1.5 shadow cursor-pointer">
+                <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                <span>Salvar</span>
+            </button>
+            <button onclick="navigateTree(1)" class="px-3.5 py-2 rounded-full bg-forestDark/90 hover:bg-leafGreen/40 border border-creamLight/20 text-xs font-medium flex items-center gap-1.5 cursor-pointer">
+                <span>Próxima</span>
+                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+            </button>
+        </div>
+    </aside>
+
+    <!-- MODAL GALERIA ("VER AS ARTES") -->
+    <div id="gallery-overview-modal" onclick="closeGalleryOverview()" class="fixed inset-0 z-50 bg-nightBg/90 backdrop-blur-md hidden items-center justify-center p-4 sm:p-8">
+        <div onclick="event.stopPropagation()" class="glass-hud rounded-3xl max-w-5xl w-full max-h-[88vh] overflow-y-auto p-6 sm:p-8">
+            <div class="flex items-center justify-between mb-6">
+                <div>
+                    <span class="text-xs uppercase tracking-[0.28em] text-neonLime block">Índice da Exposição</span>
+                    <h2 class="font-serif text-3xl sm:text-4xl text-creamLight">Todas as Obras na Floresta</h2>
+                </div>
+                <button onclick="closeGalleryOverview()" class="p-2.5 rounded-full bg-forestDark border border-creamLight/25 text-creamLight hover:bg-neonPurple/30 cursor-pointer">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div id="overview-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <!-- Preenchido via JavaScript -->
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL LIGHTBOX EM TELA CHEIA -->
+    <div id="lightbox-modal" onclick="closeLightbox()" class="fixed inset-0 z-50 bg-nightBg/95 backdrop-blur-lg hidden items-center justify-center p-4">
+        <button onclick="closeLightbox()" class="absolute top-6 right-6 p-3 rounded-full glass-hud text-creamLight cursor-pointer">
+            <i data-lucide="x" class="w-6 h-6"></i>
+        </button>
+        <div onclick="event.stopPropagation()" class="max-w-4xl w-full flex flex-col items-center text-center">
+            <img id="lightbox-img" src="" alt="Obra Ampliada" class="max-h-[72vh] w-auto rounded-2xl border border-neonPurple/50 shadow-2xl object-contain">
+            <h3 id="lightbox-title" class="font-serif text-2xl sm:text-3xl text-creamLight mt-4"></h3>
+            <p id="lightbox-desc" class="text-sm text-creamLight/80 max-w-2xl mt-1"></p>
+        </div>
+    </div>
+
+    <!-- BARRA INFERIOR FIXA COM OS 3 BOTÕES SOLICITADOS -->
+    <footer class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[calc(100vw-2rem)] max-w-xl">
+        <div class="glass-hud rounded-full p-2 flex items-center justify-between gap-2 shadow-2xl">
+            <button onclick="resetWalkToStart()" class="flex-1 py-2.5 px-4 rounded-full bg-forestDark/90 hover:bg-leafGreen/45 border border-creamLight/20 text-creamLight text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition cursor-pointer">
+                <i data-lucide="rotate-ccw" class="w-4 h-4 text-neonCyan"></i>
+                <span>Reiniciar</span>
+            </button>
+
+            <button onclick="openGalleryOverview()" class="flex-1 py-2.5 px-4 rounded-full bg-gradient-to-r from-leafGreen to-neonPurple hover:brightness-110 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-lg transition cursor-pointer">
+                <i data-lucide="images" class="w-4 h-4"></i>
+                <span>Ver as Artes</span>
+            </button>
+
+            <button onclick="goToForestEnd()" class="flex-1 py-2.5 px-4 rounded-full bg-forestDark/90 hover:bg-neonPurple/45 border border-creamLight/20 text-creamLight text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition cursor-pointer">
+                <span>Ir ao Fim</span>
+                <i data-lucide="flag" class="w-4 h-4 text-neonLime"></i>
+            </button>
+        </div>
+    </footer>
+
+    <script>
+        lucide.createIcons();
+
+        // =====================================================================
+        // 1. DADOS DAS 4 ÁRVORES EXPOSITORAS & PERSISTÊNCIA LOCAL
+        // =====================================================================
+        const STORAGE_KEY = 'fauna_flora_mulher_3d_natural_trees_v1';
+
+        const DEFAULT_ARTWORKS = [
+            {
+                id: 0,
+                phase: '01. Semente',
+                title: 'A Semente & O Solo Vivo',
+                desc: 'Investigação tátil sobre a origem da vida: a relação entre a casca das sementes, as raízes subterrâneas e a textura porosa da pele humana.',
+                treePos: { x: -6.2, z: -14 },
+                frameSide: 1,
+                palette: ['#1b5e20', '#e040fb', '#39ff14'],
+                customImage: null
+            },
+            {
+                id: 1,
+                phase: '02. Broto',
+                title: 'Broto & Ramificações',
+                desc: 'Estudo visual das nervuras das folhas recém-abertas em diálogo com as linhas naturais do corpo, explorando transparências e luz orgânica.',
+                treePos: { x: 6.4, z: -30 },
+                frameSide: -1,
+                palette: ['#2e7d32', '#00f5d4', '#e040fb'],
+                customImage: null
+            },
+            {
+                id: 2,
+                phase: '03. Germinação',
+                title: 'Germinação & Metamorfose',
+                desc: 'Transição morfológica entre flora, fauna e figura feminina: manchas naturais da pele espelham padrões botânicos e asas em movimento.',
+                treePos: { x: -6.4, z: -46 },
+                frameSide: 1,
+                palette: ['#246334', '#ff2a85', '#ffe600'],
+                customImage: null
+            },
+            {
+                id: 3,
+                phase: '04. Reprodução',
+                title: 'Florescimento Pleno',
+                desc: 'Síntese final do projeto acadêmico: a mulher integrada à floresta noturna como expressão viva de continuidade, memória e conexão entre texturas.',
+                treePos: { x: 6.2, z: -62 },
+                frameSide: -1,
+                palette: ['#1a4d28', '#39ff14', '#e040fb'],
+                customImage: null
+            }
+        ];
+
+        let artworks = JSON.parse(JSON.stringify(DEFAULT_ARTWORKS));
+        let selectedArtworkIndex = null;
+
+        function loadSavedArtworks() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (!saved) return;
+                const parsed = JSON.parse(saved);
+                if (Array.isArray(parsed)) {
+                    parsed.forEach((item, idx) => {
+                        if (artworks[idx]) {
+                            artworks[idx].title = item.title || artworks[idx].title;
+                            artworks[idx].desc = item.desc || artworks[idx].desc;
+                            artworks[idx].customImage = item.customImage || null;
+                        }
+                    });
+                }
+            } catch (err) {
+                console.warn('Não foi possível carregar dados salvos:', err);
+            }
+        }
+
+        function persistArtworks(notify = false) {
+            try {
+                const payload = artworks.map(a => ({
+                    title: a.title,
+                    desc: a.desc,
+                    customImage: a.customImage
+                }));
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+                if (notify) showToast('Obra salva com sucesso!');
+            } catch (err) {
+                showToast('Textos salvos (imagem muito grande para o cache local).');
+            }
+        }
+
+        // =====================================================================
+        // 2. GERADOR DE TEXTURAS ARTÍSTICAS PARA AS MOLDURAS E MONUMENTO FINAL
+        // =====================================================================
+        function createProceduralArtworkTexture(art) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 640;
+            const ctx = canvas.getContext('2d');
+
+            const grad = ctx.createLinearGradient(0, 0, 512, 640);
+            grad.addColorStop(0, '#07120b');
+            grad.addColorStop(0.5, art.palette[0]);
+            grad.addColorStop(1, '#140b1c');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 512, 640);
+
+            // Trama celular e nervuras orgânicas
+            ctx.strokeStyle = art.palette[1];
+            ctx.lineWidth = 2;
+            ctx.globalAlpha = 0.42;
+            for (let i = 0; i < 18; i++) {
+                ctx.beginPath();
+                const startX = 60 + (i * 22);
+                ctx.moveTo(startX, 640);
+                ctx.bezierCurveTo(
+                    startX - 50 + Math.sin(i) * 40, 420,
+                    256 + Math.cos(i) * 90, 220,
+                    256 + Math.sin(i * 1.4) * 140, 70
+                );
+                ctx.stroke();
+            }
+
+            // Círculos de pólen neon
+            ctx.fillStyle = art.palette[2];
+            for (let p = 0; p < 55; p++) {
+                ctx.globalAlpha = 0.25 + (p % 5) * 0.12;
+                ctx.beginPath();
+                ctx.arc(
+                    60 + ((p * 73) % 392),
+                    70 + ((p * 97) % 500),
+                    2 + (p % 5),
+                    0,
+                    Math.PI * 2
+                );
+                ctx.fill();
+            }
+
+            ctx.globalAlpha = 1;
+            ctx.strokeStyle = 'rgba(246, 239, 228, 0.35)';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(24, 24, 464, 592);
+
+            ctx.fillStyle = '#39ff14';
+            ctx.font = '600 18px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(art.phase.toUpperCase(), 256, 86);
+
+            ctx.fillStyle = '#f6efe4';
+            ctx.font = 'bold 30px Georgia, serif';
+            const words = art.title.split(' ');
+            let line1 = words.slice(0, 3).join(' ');
+            let line2 = words.slice(3).join(' ');
+            ctx.fillText(line1, 256, 305);
+            if (line2) ctx.fillText(line2, 256, 345);
+
+            ctx.fillStyle = 'rgba(246, 239, 228, 0.78)';
+            ctx.font = 'italic 19px Georgia, serif';
+            ctx.fillText('Clique na moldura para editar', 256, 540);
+            ctx.fillText('ou enviar sua arte', 256, 568);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.needsUpdate = true;
+            return { texture: tex, dataUrl: canvas.toDataURL('image/png') };
+        }
+
+        function createMonumentTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            const grad = ctx.createLinearGradient(0, 0, 1024, 512);
+            grad.addColorStop(0, '#09170f');
+            grad.addColorStop(0.5, '#190f24');
+            grad.addColorStop(1, '#09170f');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 1024, 512);
+
+            ctx.strokeStyle = '#e040fb';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(26, 26, 972, 460);
+
+            ctx.strokeStyle = '#39ff14';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(40, 40, 944, 432);
+
+            ctx.fillStyle = '#39ff14';
+            ctx.font = '600 20px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('EXPOSIÇÃO VIRTUAL • TRABALHO ACADÊMICO', 512, 118);
+
+            ctx.fillStyle = '#f6efe4';
+            ctx.font = 'bold 54px Georgia, serif';
+            ctx.fillText('FAUNA, FLORA E A MULHER', 512, 225);
+
+            ctx.fillStyle = '#e040fb';
+            ctx.font = 'italic 36px Georgia, serif';
+            ctx.fillText('Conexão entre texturas', 512, 285);
+
+            ctx.fillStyle = 'rgba(246, 239, 228, 0.78)';
+            ctx.font = '22px sans-serif';
+            ctx.fillText('Use "Reiniciar" ou "Ver as Artes" na barra inferior para rever as obras', 512, 392);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        // Textura procedural suave da superfície lunar
+        function createMoonSurfaceTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+
+            const grad = ctx.createRadialGradient(210, 190, 20, 256, 256, 256);
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.65, '#eef5ff');
+            grad.addColorStop(1, '#c8d9f0');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 512, 512);
+
+            const craters = [
+                { x: 175, y: 165, r: 44, a: 0.12 },
+                { x: 315, y: 215, r: 58, a: 0.1 },
+                { x: 245, y: 335, r: 38, a: 0.13 },
+                { x: 145, y: 295, r: 28, a: 0.09 },
+                { x: 345, y: 135, r: 24, a: 0.08 },
+                { x: 270, y: 120, r: 20, a: 0.09 }
+            ];
+
+            craters.forEach(c => {
+                ctx.beginPath();
+                ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(120, 142, 175, ${c.a})`;
+                ctx.fill();
+            });
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        // =====================================================================
+        // 3. CENA THREE.JS — FLORESTA NOTURNA, MONTANHAS, LUA E ÁRVORES
+        // =====================================================================
+        let scene, camera, renderer, clock;
+        let raycaster, mouseVector;
+        const interactiveFrames = [];
+        const neonFlowers = [];
+        const fireflies = [];
+        const butterflies = [];
+        const treeMeshes = [];
+
+        // Estado de navegação fluida ("nadar / deslizar" com W A S D)
+        const keysPressed = { w: false, a: false, s: false, d: false };
+        const START_POS = new THREE.Vector3(0, 2.5, 4);
+        const END_POS = new THREE.Vector3(0, 2.7, -69);
+        let camVelocity = new THREE.Vector3();
+        let camYaw = 0;
+        let camPitch = -0.02;
+        let targetYaw = 0;
+        let targetPitch = -0.02;
+
+        // Transição automática de câmera ao clicar em uma moldura ou botão
+        let autoFocusTarget = null;
+        let autoFocusLookAt = null;
+
+        // Arraste de mouse para olhar ao redor
+        let isDraggingLook = false;
+        let dragStartX = 0;
+        let dragStartY = 0;
+        let pointerDownX = 0;
+        let pointerDownY = 0;
+
+        // Paletas naturais para árvores (troncos marrons e copas verdes) e flores neon
+        const BARK_PALETTE = [0x3d2514, 0x4a2e1b, 0x563620, 0x352011];
+        const LEAF_PALETTE = [0x1a4d28, 0x246334, 0x2e7d32, 0x1b5e20, 0x266b38];
+        const NEON_FLOWER_COLORS = [
+            0xe040fb, // Roxo / Magenta Neon
+            0x39ff14, // Verde Lima Neon
+            0x00f5d4, // Ciano Neon
+            0xff2a85, // Rosa Elétrico Neon
+            0xffe600  // Amarelo Neon
+        ];
+
+        function initThreeScene() {
+            const container = document.getElementById('canvas-container');
+            clock = new THREE.Clock();
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x030705);
+            scene.fog = new THREE.FogExp2(0x040907, 0.0145);
+
+            camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 240);
+            camera.position.copy(START_POS);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            raycaster = new THREE.Raycaster();
+            mouseVector = new THREE.Vector2();
+
+            setupLightingAndSky();
+            buildForestGroundAndTrail();
+            buildHorizonMountains();
+            buildExhibitionTrees();
+            buildBackgroundTrees();
+            buildNeonGroundFlowers();
+            buildFirefliesAndButterflies();
+            buildEndMonument();
+
+            setupControls(container);
+            window.addEventListener('resize', onWindowResize);
+            animate();
+        }
+
+        function setupLightingAndSky() {
+            // Luz ambiente noturna baixa para valorizar o contraste entre luar, sombras e flores neon
+            const hemiLight = new THREE.HemisphereLight(0x527a8c, 0x090f0c, 0.42);
+            scene.add(hemiLight);
+
+            const moonPosition = new THREE.Vector3(-24, 42, -108);
+
+            // Luar direcional alinhado à Lua projetando sombras suaves reais pela floresta e montanhas
+            const moonLight = new THREE.DirectionalLight(0xcfe4ff, 1.45);
+            moonLight.position.copy(moonPosition);
+            moonLight.target.position.set(0, 0, -35);
+            scene.add(moonLight.target);
+
+            moonLight.castShadow = true;
+            moonLight.shadow.mapSize.width = 2048;
+            moonLight.shadow.mapSize.height = 2048;
+            moonLight.shadow.camera.near = 15;
+            moonLight.shadow.camera.far = 210;
+            moonLight.shadow.camera.left = -48;
+            moonLight.shadow.camera.right = 48;
+            moonLight.shadow.camera.top = 65;
+            moonLight.shadow.camera.bottom = -65;
+            moonLight.shadow.bias = -0.0005;
+            scene.add(moonLight);
+
+            // Lua cheia no céu noturno com textura lunar
+            const moonGeo = new THREE.SphereGeometry(5.2, 36, 36);
+            const moonMat = new THREE.MeshBasicMaterial({
+                map: createMoonSurfaceTexture(),
+                color: 0xf4f8ff,
+                fog: false
+            });
+            const moonMesh = new THREE.Mesh(moonGeo, moonMat);
+            moonMesh.position.copy(moonPosition);
+            scene.add(moonMesh);
+
+            // Halo interno prateado-azulado da Lua
+            const innerHaloGeo = new THREE.SphereGeometry(7.8, 32, 32);
+            const innerHaloMat = new THREE.MeshBasicMaterial({
+                color: 0xb8d8ff,
+                transparent: true,
+                opacity: 0.22,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                fog: false
+            });
+            const innerHalo = new THREE.Mesh(innerHaloGeo, innerHaloMat);
+            innerHalo.position.copy(moonPosition);
+            scene.add(innerHalo);
+
+            // Halo externo difuso no céu noturno
+            const outerHaloGeo = new THREE.SphereGeometry(13.5, 32, 32);
+            const outerHaloMat = new THREE.MeshBasicMaterial({
+                color: 0x7b9ce0,
+                transparent: true,
+                opacity: 0.09,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                fog: false
+            });
+            const outerHalo = new THREE.Mesh(outerHaloGeo, outerHaloMat);
+            outerHalo.position.copy(moonPosition);
+            scene.add(outerHalo);
+
+            // Campo de estrelas na noite escura
+            const starCount = 1100;
+            const starPositions = new Float32Array(starCount * 3);
+            for (let i = 0; i < starCount; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 70 + Math.random() * 120;
+                starPositions[i * 3] = Math.cos(angle) * dist;
+                starPositions[i * 3 + 1] = 18 + Math.random() * 75;
+                starPositions[i * 3 + 2] = -35 + Math.sin(angle) * dist;
+            }
+            const starGeo = new THREE.BufferGeometry();
+            starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+            const starMat = new THREE.PointsMaterial({
+                color: 0xf6efe4,
+                size: 0.42,
+                transparent: true,
+                opacity: 0.88,
+                fog: false
+            });
+            scene.add(new THREE.Points(starGeo, starMat));
+        }
+
+        function buildForestGroundAndTrail() {
+            // Chão escuro da floresta recebendo luz e sombras reais do luar
+            const groundGeo = new THREE.PlaneGeometry(240, 260, 64, 64);
+            const posAttr = groundGeo.attributes.position;
+            for (let i = 0; i < posAttr.count; i++) {
+                const x = posAttr.getX(i);
+                const y = posAttr.getY(i);
+                const distFromPath = Math.max(0, Math.abs(x) - 3.6);
+                const undulation = Math.sin(x * 0.22) * Math.cos(y * 0.2) * Math.min(distFromPath * 0.16, 1.5);
+                posAttr.setZ(i, undulation);
+            }
+            groundGeo.computeVertexNormals();
+
+            const groundMat = new THREE.MeshStandardMaterial({
+                color: 0x08120c,
+                roughness: 0.95,
+                metalness: 0.03
+            });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.z = -35;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Trilha de terra batida escura serpenteando pelo centro
+            const trailPoints = [];
+            for (let z = 8; z >= -76; z -= 4) {
+                trailPoints.push(new THREE.Vector3(Math.sin(z * 0.08) * 1.1, 0.03, z));
+            }
+            const trailCurve = new THREE.CatmullRomCurve3(trailPoints);
+            const trailGeo = new THREE.TubeGeometry(trailCurve, 70, 2.1, 8, false);
+            trailGeo.scale(1, 0.04, 1);
+            const trailMat = new THREE.MeshStandardMaterial({
+                color: 0x1b120b,
+                roughness: 0.98
+            });
+            const trailMesh = new THREE.Mesh(trailGeo, trailMat);
+            trailMesh.receiveShadow = true;
+            scene.add(trailMesh);
+        }
+
+        // Cadeia de pequenas montanhas e colinas no horizonte recebendo luz e sombra do luar
+        function buildHorizonMountains() {
+            const mountainGroup = new THREE.Group();
+            const mountainMat = new THREE.MeshStandardMaterial({
+                color: 0x0e1c19,
+                roughness: 0.92,
+                metalness: 0.05,
+                flatShading: true
+            });
+
+            const peakCount = 26;
+            const centerZ = -35;
+
+            for (let i = 0; i < peakCount; i++) {
+                const angle = (i / peakCount) * Math.PI * 2;
+                const radius = 92 + (i % 3) * 14 + Math.sin(i * 1.9) * 8;
+                const mx = Math.cos(angle) * radius;
+                const mz = centerZ + Math.sin(angle) * radius;
+
+                // Pequenas montanhas suaves em camadas (picos principais e contra-encostas)
+                const baseRadius = 22 + (i % 4) * 5.5;
+                const height = 14 + ((i * 7) % 11);
+
+                const coneGeo = new THREE.ConeGeometry(baseRadius, height, 7, 3);
+                const pos = coneGeo.attributes.position;
+                for (let v = 0; v < pos.count; v++) {
+                    const vy = pos.getY(v);
+                    if (vy < height * 0.45) {
+                        const vx = pos.getX(v);
+                        const vz = pos.getZ(v);
+                        const jitter = Math.sin(vx * 0.35 + i) * Math.cos(vz * 0.35 + i) * 2.2;
+                        pos.setX(v, vx + jitter);
+                        pos.setZ(v, vz - jitter);
+                    }
+                }
+                coneGeo.computeVertexNormals();
+
+                const peakMesh = new THREE.Mesh(coneGeo, mountainMat);
+                peakMesh.position.set(mx, height * 0.44 - 1.2, mz);
+                peakMesh.rotation.y = i * 0.85;
+                peakMesh.castShadow = true;
+                peakMesh.receiveShadow = true;
+                mountainGroup.add(peakMesh);
+            }
+
+            scene.add(mountainGroup);
+        }
+
+        // Constrói uma árvore realista estilizada com tronco/raízes/galhos MARRONS e copa VERDE natural
+        function createNaturalTree(scale = 1, seed = 0) {
+            const treeGroup = new THREE.Group();
+
+            const barkColor = BARK_PALETTE[seed % BARK_PALETTE.length];
+            const barkMat = new THREE.MeshStandardMaterial({
+                color: barkColor,
+                roughness: 0.9,
+                metalness: 0.02
+            });
+
+            // Tronco principal marrom com leve curvatura orgânica
+            const trunkHeight = 6.2 * scale;
+            const trunkGeo = new THREE.CylinderGeometry(0.32 * scale, 0.68 * scale, trunkHeight, 12);
+            const trunkMesh = new THREE.Mesh(trunkGeo, barkMat);
+            trunkMesh.position.y = trunkHeight / 2;
+            trunkMesh.castShadow = true;
+            trunkMesh.receiveShadow = true;
+            treeGroup.add(trunkMesh);
+
+            // Raízes marrons na base do tronco
+            for (let r = 0; r < 5; r++) {
+                const angle = (r / 5) * Math.PI * 2 + seed;
+                const rootGeo = new THREE.CylinderGeometry(0.08 * scale, 0.24 * scale, 1.45 * scale, 7);
+                const rootMesh = new THREE.Mesh(rootGeo, barkMat);
+                rootMesh.position.set(
+                    Math.cos(angle) * 0.62 * scale,
+                    0.35 * scale,
+                    Math.sin(angle) * 0.62 * scale
+                );
+                rootMesh.rotation.z = -Math.cos(angle) * 0.72;
+                rootMesh.rotation.x = Math.sin(angle) * 0.72;
+                rootMesh.castShadow = true;
+                rootMesh.receiveShadow = true;
+                treeGroup.add(rootMesh);
+            }
+
+            // Galhos marrons secundários
+            for (let b = 0; b < 4; b++) {
+                const bAngle = (b / 4) * Math.PI * 2 + seed * 0.7;
+                const branchGeo = new THREE.CylinderGeometry(0.1 * scale, 0.22 * scale, 2.3 * scale, 8);
+                const branchMesh = new THREE.Mesh(branchGeo, barkMat);
+                branchMesh.position.set(
+                    Math.cos(bAngle) * 0.75 * scale,
+                    (4.3 + (b % 2) * 0.6) * scale,
+                    Math.sin(bAngle) * 0.75 * scale
+                );
+                branchMesh.rotation.z = -Math.cos(bAngle) * 0.62;
+                branchMesh.rotation.x = Math.sin(bAngle) * 0.62;
+                branchMesh.castShadow = true;
+                branchMesh.receiveShadow = true;
+                treeGroup.add(branchMesh);
+            }
+
+            // Copa formada por múltiplos volumes de folhagem em tons ricos de VERDE
+            const foliageClusters = [
+                { x: 0, y: 6.6, z: 0, r: 2.35 },
+                { x: -1.35, y: 5.7, z: 0.75, r: 1.75 },
+                { x: 1.4, y: 5.8, z: -0.65, r: 1.8 },
+                { x: 0.4, y: 5.9, z: 1.35, r: 1.7 },
+                { x: -0.5, y: 6.1, z: -1.3, r: 1.75 },
+                { x: 0.2, y: 7.5, z: 0.1, r: 1.6 }
+            ];
+
+            foliageClusters.forEach((cl, idx) => {
+                const leafColor = LEAF_PALETTE[(seed + idx) % LEAF_PALETTE.length];
+                const leafMat = new THREE.MeshStandardMaterial({
+                    color: leafColor,
+                    roughness: 0.78,
+                    metalness: 0.04,
+                    flatShading: true
+                });
+                const canopyGeo = new THREE.DodecahedronGeometry(cl.r * scale, 1);
+                const canopyMesh = new THREE.Mesh(canopyGeo, leafMat);
+                canopyMesh.position.set(cl.x * scale, cl.y * scale, cl.z * scale);
+                canopyMesh.rotation.set(idx * 0.5, seed + idx, idx * 0.3);
+                canopyMesh.castShadow = true;
+                canopyMesh.receiveShadow = true;
+                treeGroup.add(canopyMesh);
+            });
+
+            return treeGroup;
+        }
+
+        function buildExhibitionTrees() {
+            artworks.forEach((art, idx) => {
+                const tree = createNaturalTree(1.22, idx * 3 + 1);
+                tree.position.set(art.treePos.x, 0, art.treePos.z);
+                scene.add(tree);
+                treeMeshes.push(tree);
+
+                // Moldura da obra fixada no tronco marrom da árvore
+                const frameGroup = new THREE.Group();
+                const frameOffsetX = art.frameSide * 1.18;
+                frameGroup.position.set(
+                    art.treePos.x + frameOffsetX,
+                    2.65,
+                    art.treePos.z + 0.55
+                );
+                frameGroup.lookAt(0, 2.55, art.treePos.z + 5.5);
+
+                // Borda externa da moldura em madeira escura com brilho roxo/verde
+                const borderGeo = new THREE.BoxGeometry(2.14, 2.66, 0.14);
+                const borderMat = new THREE.MeshStandardMaterial({
+                    color: 0x2b190e,
+                    roughness: 0.55,
+                    emissive: idx % 2 === 0 ? 0x1b4d24 : 0x3b1247,
+                    emissiveIntensity: 0.45
+                });
+                const borderMesh = new THREE.Mesh(borderGeo, borderMat);
+                frameGroup.add(borderMesh);
+
+                // Filete luminoso interno
+                const innerGlowGeo = new THREE.BoxGeometry(1.98, 2.5, 0.15);
+                const innerGlowMat = new THREE.MeshBasicMaterial({
+                    color: idx % 2 === 0 ? 0x39ff14 : 0xe040fb,
+                    transparent: true,
+                    opacity: 0.65
+                });
+                const innerGlowMesh = new THREE.Mesh(innerGlowGeo, innerGlowMat);
+                frameGroup.add(innerGlowMesh);
+
+                // Tela da obra
+                const proc = createProceduralArtworkTexture(art);
+                art.defaultDataUrl = proc.dataUrl;
+
+                const planeGeo = new THREE.PlaneGeometry(1.88, 2.38);
+                const planeMat = new THREE.MeshBasicMaterial({ map: proc.texture });
+                const planeMesh = new THREE.Mesh(planeGeo, planeMat);
+                planeMesh.position.z = 0.085;
+                planeMesh.userData = { artworkIndex: idx };
+                borderMesh.userData = { artworkIndex: idx };
+                innerGlowMesh.userData = { artworkIndex: idx };
+
+                frameGroup.add(planeMesh);
+                scene.add(frameGroup);
+
+                art.meshMaterial = planeMat;
+                art.frameWorldPos = frameGroup.position.clone();
+                interactiveFrames.push(planeMesh, borderMesh);
+
+                // Luz suave iluminando a moldura e as flores neon ao redor da árvore
+                const frameLight = new THREE.PointLight(idx % 2 === 0 ? 0x39ff14 : 0xe040fb, 1.15, 7.8);
+                frameLight.position.set(
+                    frameGroup.position.x,
+                    frameGroup.position.y + 0.4,
+                    frameGroup.position.z + 1.35
+                );
+                scene.add(frameLight);
+            });
+        }
+
+        function buildBackgroundTrees() {
+            for (let i = 0; i < 68; i++) {
+                const side = i % 2 === 0 ? -1 : 1;
+                const x = side * (8.5 + Math.random() * 28);
+                const z = 10 - Math.random() * 94;
+                const scale = 0.85 + Math.random() * 0.75;
+
+                const bgTree = createNaturalTree(scale, i + 7);
+                bgTree.position.set(x, 0, z);
+                bgTree.rotation.y = Math.random() * Math.PI * 2;
+                scene.add(bgTree);
+            }
+        }
+
+        // =====================================================================
+        // 4. PEQUENAS FLORES BRILHANDO NEON PELO CHÃO DA FLORESTA
+        // =====================================================================
+        function buildNeonGroundFlowers() {
+            const flowerCount = 360;
+            const petalGeo = new THREE.ConeGeometry(0.088, 0.23, 5);
+            petalGeo.rotateX(Math.PI / 2);
+            const centerGeo = new THREE.SphereGeometry(0.058, 8, 8);
+            const stemGeo = new THREE.CylinderGeometry(0.012, 0.018, 0.24, 5);
+            const stemMat = new THREE.MeshStandardMaterial({ color: 0x1e5c2a, roughness: 0.8 });
+
+            for (let i = 0; i < flowerCount; i++) {
+                const flowerGroup = new THREE.Group();
+                const neonColor = NEON_FLOWER_COLORS[i % NEON_FLOWER_COLORS.length];
+
+                // Posiciona muitas flores perto das raízes das 4 árvores expositoras e ao longo da trilha
+                let fx, fz;
+                if (i < 130) {
+                    const hostArt = artworks[i % artworks.length];
+                    const angle = Math.random() * Math.PI * 2;
+                    const radius = 0.85 + Math.random() * 3.6;
+                    fx = hostArt.treePos.x + Math.cos(angle) * radius;
+                    fz = hostArt.treePos.z + Math.sin(angle) * radius;
+                } else {
+                    const side = Math.random() > 0.5 ? 1 : -1;
+                    fx = side * (1.7 + Math.random() * 24);
+                    fz = 6 - Math.random() * 82;
+                }
+
+                // Pequeno caule verde
+                const stem = new THREE.Mesh(stemGeo, stemMat);
+                stem.position.y = 0.12;
+                flowerGroup.add(stem);
+
+                // Corola de 5 pequenas pétalas neon emissivas de alto destaque noturno
+                const petalMat = new THREE.MeshStandardMaterial({
+                    color: neonColor,
+                    emissive: neonColor,
+                    emissiveIntensity: 2.35,
+                    roughness: 0.2
+                });
+
+                const headGroup = new THREE.Group();
+                headGroup.position.y = 0.24;
+                headGroup.rotation.x = -0.35 + (Math.random() - 0.5) * 0.4;
+
+                for (let p = 0; p < 5; p++) {
+                    const pAngle = (p / 5) * Math.PI * 2;
+                    const petal = new THREE.Mesh(petalGeo, petalMat);
+                    petal.position.set(Math.cos(pAngle) * 0.09, 0, Math.sin(pAngle) * 0.09);
+                    petal.rotation.y = -pAngle + Math.PI / 2;
+                    headGroup.add(petal);
+                }
+
+                // Miolo super brilhante
+                const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+                const core = new THREE.Mesh(centerGeo, coreMat);
+                headGroup.add(core);
+
+                // Halo luminoso aditivo neon destacando cada florzinha na escuridão da noite
+                const glowGeo = new THREE.SphereGeometry(0.28, 10, 10);
+                const glowMat = new THREE.MeshBasicMaterial({
+                    color: neonColor,
+                    transparent: true,
+                    opacity: 0.28,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                });
+                const glowSphere = new THREE.Mesh(glowGeo, glowMat);
+                headGroup.add(glowSphere);
+
+                flowerGroup.add(headGroup);
+
+                const scale = 0.75 + Math.random() * 0.68;
+                flowerGroup.scale.setScalar(scale);
+                flowerGroup.position.set(fx, 0, fz);
+                flowerGroup.rotation.y = Math.random() * Math.PI * 2;
+
+                scene.add(flowerGroup);
+                neonFlowers.push({
+                    group: flowerGroup,
+                    petalMat,
+                    glowMat,
+                    phase: Math.random() * Math.PI * 2,
+                    speed: 1.6 + Math.random() * 1.8
+                });
+            }
+
+            // Luzes pontuais estratégicas das flores neon refletindo nos troncos marrons, raízes e sombras
+            const clusterLights = [
+                { x: -5.4, z: -13.5, color: 0xe040fb },
+                { x: 5.5, z: -29.5, color: 0x39ff14 },
+                { x: -5.5, z: -45.5, color: 0x00f5d4 },
+                { x: 5.4, z: -61.5, color: 0xff2a85 },
+                { x: -2.6, z: -21, color: 0x39ff14 },
+                { x: 2.8, z: -38, color: 0xe040fb },
+                { x: -2.7, z: -54, color: 0xffe600 },
+                { x: 2.5, z: -10, color: 0x00f5d4 },
+                { x: -2.5, z: -66, color: 0xe040fb }
+            ];
+
+            clusterLights.forEach(cl => {
+                const pLight = new THREE.PointLight(cl.color, 1.55, 10.5);
+                pLight.position.set(cl.x, 0.85, cl.z);
+                scene.add(pLight);
+            });
+        }
+
+        // =====================================================================
+        // 5. VAGA-LUMES E BORBOLETAS LUMINOSAS VOANDO PELA NOITE
+        // =====================================================================
+        function buildFirefliesAndButterflies() {
+            // Vaga-lumes flutuantes
+            const fireflyGeo = new THREE.SphereGeometry(0.055, 8, 8);
+            for (let i = 0; i < 110; i++) {
+                const isLime = i % 2 === 0;
+                const mat = new THREE.MeshBasicMaterial({
+                    color: isLime ? 0x39ff14 : 0xffe600,
+                    transparent: true,
+                    opacity: 0.9
+                });
+                const mesh = new THREE.Mesh(fireflyGeo, mat);
+                const basePos = new THREE.Vector3(
+                    (Math.random() - 0.5) * 26,
+                    0.8 + Math.random() * 5.2,
+                    6 - Math.random() * 78
+                );
+                mesh.position.copy(basePos);
+                scene.add(mesh);
+                fireflies.push({
+                    mesh,
+                    mat,
+                    basePos,
+                    phase: Math.random() * Math.PI * 2,
+                    speed: 0.7 + Math.random() * 1.1,
+                    radius: 0.6 + Math.random() * 1.2
+                });
+            }
+
+            // Borboletas luminosas com asas articuladas
+            const wingShape = new THREE.Shape();
+            wingShape.moveTo(0, 0);
+            wingShape.bezierCurveTo(0.18, 0.24, 0.36, 0.18, 0.32, 0.02);
+            wingShape.bezierCurveTo(0.36, -0.14, 0.16, -0.22, 0, 0);
+            const wingGeo = new THREE.ShapeGeometry(wingShape);
+
+            const butterflyColors = [0xe040fb, 0x00f5d4, 0x39ff14, 0xff2a85, 0xffe600];
+
+            for (let b = 0; b < 26; b++) {
+                const bGroup = new THREE.Group();
+                const bColor = butterflyColors[b % butterflyColors.length];
+                const wingMat = new THREE.MeshBasicMaterial({
+                    color: bColor,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0.88
+                });
+
+                const leftWing = new THREE.Mesh(wingGeo, wingMat);
+                const rightWing = new THREE.Mesh(wingGeo, wingMat);
+                rightWing.scale.x = -1;
+
+                bGroup.add(leftWing);
+                bGroup.add(rightWing);
+
+                const center = new THREE.Vector3(
+                    (Math.random() - 0.5) * 18,
+                    1.4 + Math.random() * 3.8,
+                    2 - Math.random() * 70
+                );
+                bGroup.position.copy(center);
+                scene.add(bGroup);
+
+                butterflies.push({
+                    group: bGroup,
+                    leftWing,
+                    rightWing,
+                    center,
+                    orbitRadius: 1.8 + Math.random() * 2.8,
+                    speed: 0.45 + Math.random() * 0.55,
+                    flapSpeed: 9 + Math.random() * 5,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+        }
+
+        function buildEndMonument() {
+            const monumentGroup = new THREE.Group();
+            monumentGroup.position.set(0, 2.8, -76);
+
+            const frameGeo = new THREE.BoxGeometry(6.8, 3.5, 0.24);
+            const frameMat = new THREE.MeshStandardMaterial({
+                color: 0x2e1a0e,
+                roughness: 0.6,
+                emissive: 0x1d4d26,
+                emissiveIntensity: 0.4
+            });
+            const frameMesh = new THREE.Mesh(frameGeo, frameMat);
+            monumentGroup.add(frameMesh);
+
+            const screenGeo = new THREE.PlaneGeometry(6.4, 3.15);
+            const screenMat = new THREE.MeshBasicMaterial({ map: createMonumentTexture() });
+            const screenMesh = new THREE.Mesh(screenGeo, screenMat);
+            screenMesh.position.z = 0.14;
+            monumentGroup.add(screenMesh);
+
+            // Pilares de tronco marrom sustentando o monumento final
+            const pillarMat = new THREE.MeshStandardMaterial({ color: 0x4a2e1b, roughness: 0.9 });
+            const pillarGeo = new THREE.CylinderGeometry(0.22, 0.3, 3.2, 10);
+            const leftPillar = new THREE.Mesh(pillarGeo, pillarMat);
+            leftPillar.position.set(-3.1, -1.6, 0);
+            const rightPillar = new THREE.Mesh(pillarGeo, pillarMat);
+            rightPillar.position.set(3.1, -1.6, 0);
+            monumentGroup.add(leftPillar, rightPillar);
+
+            const endLight = new THREE.PointLight(0xe040fb, 1.8, 16);
+            endLight.position.set(0, 4.2, -72.5);
+            scene.add(endLight);
+
+            scene.add(monumentGroup);
+        }
+
+        // =====================================================================
+        // 6. CONTROLES DE TECLADO (W A S D), MOUSE, TOQUE E RAYCASTING
+        // =====================================================================
+        function isUserTyping() {
+            const active = document.activeElement;
+            return active && (active.isContentEditable || active.tagName === 'INPUT' || active.tagName === 'TEXTAREA');
+        }
+
+        function setKeyState(key, active) {
+            if (!(key in keysPressed)) return;
+            keysPressed[key] = active;
+            const el = document.getElementById(`key-${key}`);
+            if (el) el.classList.toggle('active', active);
+            if (active) {
+                autoFocusTarget = null;
+                autoFocusLookAt = null;
+            }
+        }
+
+        function setupControls(container) {
+            window.addEventListener('keydown', (e) => {
+                if (isUserTyping()) return;
+                const k = e.key.toLowerCase();
+                if (k === 'w' || e.key === 'ArrowUp') setKeyState('w', true);
+                if (k === 's' || e.key === 'ArrowDown') setKeyState('s', true);
+                if (k === 'a' || e.key === 'ArrowLeft') setKeyState('a', true);
+                if (k === 'd' || e.key === 'ArrowRight') setKeyState('d', true);
+                if (e.key === 'Escape') {
+                    closeArtworkDrawer();
+                    closeGalleryOverview();
+                    closeLightbox();
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                const k = e.key.toLowerCase();
+                if (k === 'w' || e.key === 'ArrowUp') setKeyState('w', false);
+                if (k === 's' || e.key === 'ArrowDown') setKeyState('s', false);
+                if (k === 'a' || e.key === 'ArrowLeft') setKeyState('a', false);
+                if (k === 'd' || e.key === 'ArrowRight') setKeyState('d', false);
+            });
+
+            window.addEventListener('blur', () => {
+                ['w', 'a', 's', 'd'].forEach(k => setKeyState(k, false));
+            });
+
+            // Botões direcionais mobile
+            ['w', 'a', 's', 'd'].forEach(dir => {
+                const btn = document.getElementById(`btn-move-${dir}`);
+                if (!btn) return;
+                btn.addEventListener('pointerdown', (e) => {
+                    e.preventDefault();
+                    setKeyState(dir, true);
+                });
+                btn.addEventListener('pointerup', () => setKeyState(dir, false));
+                btn.addEventListener('pointerleave', () => setKeyState(dir, false));
+            });
+
+            // Olhar ao redor arrastando o mouse e clicar nas molduras
+            container.addEventListener('pointerdown', (e) => {
+                isDraggingLook = true;
+                dragStartX = e.clientX;
+                dragStartY = e.clientY;
+                pointerDownX = e.clientX;
+                pointerDownY = e.clientY;
+            });
+
+            window.addEventListener('pointermove', (e) => {
+                if (!isDraggingLook) return;
+                const dx = e.clientX - dragStartX;
+                const dy = e.clientY - dragStartY;
+                dragStartX = e.clientX;
+                dragStartY = e.clientY;
+
+                autoFocusTarget = null;
+                autoFocusLookAt = null;
+
+                targetYaw -= dx * 0.0032;
+                targetPitch = Math.max(-0.55, Math.min(0.55, targetPitch - dy * 0.0026));
+            });
+
+            window.addEventListener('pointerup', (e) => {
+                if (!isDraggingLook) return;
+                isDraggingLook = false;
+
+                const moveDist = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
+                if (moveDist < 6 && e.target === renderer.domElement) {
+                    handleCanvasClick(e.clientX, e.clientY);
+                }
+            });
+        }
+
+        function handleCanvasClick(clientX, clientY) {
+            mouseVector.x = (clientX / window.innerWidth) * 2 - 1;
+            mouseVector.y = -(clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouseVector, camera);
+            const hits = raycaster.intersectObjects(interactiveFrames, false);
+            if (hits.length > 0) {
+                const idx = hits[0].object.userData.artworkIndex;
+                if (typeof idx === 'number') {
+                    focusOnArtwork(idx);
+                }
+            }
+        }
+
+        // =====================================================================
+        // 7. ANIMAÇÃO CONTÍNUA (NADAR / DESLIZAR, FLORES NEON, VAGA-LUMES)
+        // =====================================================================
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.getElapsedTime();
+
+            // Movimento estilo nadar / deslizar suavemente pelo ar da floresta
+            const forward = new THREE.Vector3(-Math.sin(camYaw), 0, -Math.cos(camYaw));
+            const right = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
+
+            const accel = new THREE.Vector3();
+            if (keysPressed.w) accel.add(forward);
+            if (keysPressed.s) accel.sub(forward);
+            if (keysPressed.d) accel.add(right);
+            if (keysPressed.a) accel.sub(right);
+
+            if (accel.lengthSq() > 0) {
+                accel.normalize().multiplyScalar(28 * dt);
+                camVelocity.add(accel);
+            }
+
+            // Amortecimento suave para sensação fluida de flutuação/nado
+            camVelocity.multiplyScalar(Math.pow(0.06, dt));
+            camera.position.addScaledVector(camVelocity, dt);
+
+            // Limites seguros do mapa da floresta
+            camera.position.x = Math.max(-18, Math.min(18, camera.position.x));
+            camera.position.z = Math.max(-72, Math.min(8, camera.position.z));
+
+            // Flutuação vertical orgânica enquanto nada pela floresta
+            const swimBob = Math.sin(elapsed * 2.1) * 0.09 + (camVelocity.length() * 0.025 * Math.sin(elapsed * 5.2));
+            const baseHeight = autoFocusTarget ? autoFocusTarget.y : 2.55;
+            camera.position.y += (baseHeight + swimBob - camera.position.y) * 0.08;
+
+            // Suavização da rotação da câmera
+            camYaw += (targetYaw - camYaw) * 0.12;
+            camPitch += (targetPitch - camPitch) * 0.12;
+
+            if (autoFocusTarget && autoFocusLookAt) {
+                camera.position.lerp(autoFocusTarget, 0.06);
+                const dir = new THREE.Vector3().subVectors(autoFocusLookAt, camera.position).normalize();
+                targetYaw = Math.atan2(-dir.x, -dir.z);
+                targetPitch = Math.asin(Math.max(-0.9, Math.min(0.9, dir.y)));
+                if (camera.position.distanceTo(autoFocusTarget) < 0.12) {
+                    autoFocusTarget = null;
+                    autoFocusLookAt = null;
+                }
+            }
+
+            const euler = new THREE.Euler(camPitch, camYaw, 0, 'YXZ');
+            // Leve inclinação lateral ao nadar para esquerda/direita
+            const strafeRoll = (keysPressed.a ? 0.025 : 0) - (keysPressed.d ? 0.025 : 0);
+            euler.z = strafeRoll;
+            camera.quaternion.setFromEuler(euler);
+
+            // Pulso luminoso intenso nas pequenas flores neon do chão
+            for (let i = 0; i < neonFlowers.length; i++) {
+                const fl = neonFlowers[i];
+                const pulse = 1.95 + Math.sin(elapsed * fl.speed + fl.phase) * 0.65;
+                fl.petalMat.emissiveIntensity = pulse;
+                fl.glowMat.opacity = 0.2 + Math.sin(elapsed * fl.speed + fl.phase) * 0.11;
+            }
+
+            // Voo dos vaga-lumes
+            for (let i = 0; i < fireflies.length; i++) {
+                const ff = fireflies[i];
+                ff.mesh.position.x = ff.basePos.x + Math.sin(elapsed * ff.speed + ff.phase) * ff.radius;
+                ff.mesh.position.y = ff.basePos.y + Math.cos(elapsed * ff.speed * 1.3 + ff.phase) * 0.45;
+                ff.mesh.position.z = ff.basePos.z + Math.cos(elapsed * ff.speed + ff.phase) * ff.radius;
+                ff.mat.opacity = 0.45 + Math.sin(elapsed * 3.2 + ff.phase) * 0.45;
+            }
+
+            // Voo e bater de asas das borboletas luminosas
+            for (let i = 0; i < butterflies.length; i++) {
+                const bf = butterflies[i];
+                const t = elapsed * bf.speed + bf.phase;
+                const nx = bf.center.x + Math.cos(t) * bf.orbitRadius;
+                const nz = bf.center.z + Math.sin(t) * bf.orbitRadius;
+                const ny = bf.center.y + Math.sin(t * 2.4) * 0.45;
+
+                bf.group.position.set(nx, ny, nz);
+                bf.group.rotation.y = -t;
+
+                const flap = Math.sin(elapsed * bf.flapSpeed + bf.phase) * 0.95;
+                bf.leftWing.rotation.y = flap;
+                bf.rightWing.rotation.y = -flap;
+            }
+
+            updateLocationHUD();
+            renderer.render(scene, camera);
+        }
+
+        function updateLocationHUD() {
+            const hud = document.getElementById('hud-location');
+            if (!hud) return;
+            const z = camera.position.z;
+            if (z > -8) {
+                hud.textContent = 'Entrada da Floresta • Pressione W A S D';
+            } else if (z > -22) {
+                hud.textContent = 'Árvore 01 • Semente';
+            } else if (z > -38) {
+                hud.textContent = 'Árvore 02 • Broto';
+            } else if (z > -54) {
+                hud.textContent = 'Árvore 03 • Germinação';
+            } else if (z > -68) {
+                hud.textContent = 'Árvore 04 • Reprodução';
+            } else {
+                hud.textContent = 'Clareira Final • Fauna, Flora e a Mulher';
+            }
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // =====================================================================
+        // 8. INTERAÇÃO COM AS MOLDURAS, PAINEL EDITÁVEL E BOTÕES INFERIORES
+        // =====================================================================
+        function focusOnArtwork(index) {
+            const art = artworks[index];
+            if (!art) return;
+
+            selectedArtworkIndex = index;
+
+            // Posiciona a câmera suavemente diante da moldura na árvore
+            const viewOffsetX = art.frameSide === 1 ? 2.4 : -2.4;
+            autoFocusTarget = new THREE.Vector3(
+                art.frameWorldPos.x + viewOffsetX * 0.55,
+                2.65,
+                art.frameWorldPos.z + 3.6
+            );
+            autoFocusLookAt = art.frameWorldPos.clone();
+
+            openArtworkDrawer(index);
+        }
+
+        function openArtworkDrawer(index) {
+            const art = artworks[index];
+            if (!art) return;
+
+            selectedArtworkIndex = index;
+            document.getElementById('drawer-badge').textContent = art.phase;
+            document.getElementById('drawer-title').innerText = art.title;
+            document.getElementById('drawer-desc').innerText = art.desc;
+            document.getElementById('drawer-preview-img').src = art.customImage || art.defaultDataUrl;
+
+            const resetBtn = document.getElementById('drawer-reset-img-btn');
+            if (art.customImage) {
+                resetBtn.classList.remove('hidden');
+            } else {
+                resetBtn.classList.add('hidden');
+            }
+
+            const drawer = document.getElementById('artwork-drawer');
+            drawer.classList.remove('translate-x-[120%]', 'opacity-0', 'pointer-events-none');
+            drawer.classList.add('translate-x-0', 'opacity-100', 'pointer-events-auto');
+        }
+
+        function closeArtworkDrawer() {
+            const drawer = document.getElementById('artwork-drawer');
+            drawer.classList.add('translate-x-[120%]', 'opacity-0', 'pointer-events-none');
+            drawer.classList.remove('translate-x-0', 'opacity-100', 'pointer-events-auto');
+        }
+
+        function navigateTree(delta) {
+            if (selectedArtworkIndex === null) return;
+            saveCurrentDrawerEdits(false);
+            const next = (selectedArtworkIndex + delta + artworks.length) % artworks.length;
+            focusOnArtwork(next);
+        }
+
+        function saveCurrentDrawerEdits(notify = true) {
+            if (selectedArtworkIndex === null) return;
+            const art = artworks[selectedArtworkIndex];
+            const newTitle = document.getElementById('drawer-title').innerText.trim();
+            const newDesc = document.getElementById('drawer-desc').innerText.trim();
+
+            if (newTitle) art.title = newTitle;
+            if (newDesc) art.desc = newDesc;
+
+            if (!art.customImage) {
+                const updated = createProceduralArtworkTexture(art);
+                art.defaultDataUrl = updated.dataUrl;
+                art.meshMaterial.map = updated.texture;
+                art.meshMaterial.needsUpdate = true;
+                document.getElementById('drawer-preview-img').src = updated.dataUrl;
+            }
+
+            persistArtworks(notify);
+        }
+
+        document.getElementById('drawer-title').addEventListener('blur', () => saveCurrentDrawerEdits(false));
+        document.getElementById('drawer-desc').addEventListener('blur', () => saveCurrentDrawerEdits(false));
+
+        function triggerDrawerUpload() {
+            document.getElementById('drawer-file-input').click();
+        }
+
+        function handleDrawerImageUpload(e) {
+            const file = e.target.files[0];
+            if (!file || selectedArtworkIndex === null) return;
+
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const MAX = 1024;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > h && w > MAX) {
+                        h = Math.round(h * (MAX / w));
+                        w = MAX;
+                    } else if (h > MAX) {
+                        w = Math.round(w * (MAX / h));
+                        h = MAX;
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+
+                    applyCustomImageToTree(selectedArtworkIndex, dataUrl);
+                    persistArtworks(true);
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        }
+
+        function applyCustomImageToTree(index, dataUrl) {
+            const art = artworks[index];
+            if (!art) return;
+            art.customImage = dataUrl;
+
+            const loader = new THREE.TextureLoader();
+            loader.load(dataUrl, (tex) => {
+                art.meshMaterial.map = tex;
+                art.meshMaterial.needsUpdate = true;
+            });
+
+            if (selectedArtworkIndex === index) {
+                document.getElementById('drawer-preview-img').src = dataUrl;
+                document.getElementById('drawer-reset-img-btn').classList.remove('hidden');
+            }
+        }
+
+        function resetCurrentTreeImage() {
+            if (selectedArtworkIndex === null) return;
+            const art = artworks[selectedArtworkIndex];
+            art.customImage = null;
+            const updated = createProceduralArtworkTexture(art);
+            art.defaultDataUrl = updated.dataUrl;
+            art.meshMaterial.map = updated.texture;
+            art.meshMaterial.needsUpdate = true;
+
+            document.getElementById('drawer-preview-img').src = updated.dataUrl;
+            document.getElementById('drawer-reset-img-btn').classList.add('hidden');
+            persistArtworks(true);
+        }
+
+        // Botões inferiores: Reiniciar, Ver as Artes e Ir ao Fim
+        function resetWalkToStart() {
+            closeArtworkDrawer();
+            closeGalleryOverview();
+            camVelocity.set(0, 0, 0);
+            autoFocusTarget = START_POS.clone();
+            autoFocusLookAt = new THREE.Vector3(0, 2.5, -18);
+            showToast('Voltando ao início da floresta...');
+        }
+
+        function goToForestEnd() {
+            closeArtworkDrawer();
+            closeGalleryOverview();
+            camVelocity.set(0, 0, 0);
+            autoFocusTarget = END_POS.clone();
+            autoFocusLookAt = new THREE.Vector3(0, 2.8, -76);
+            showToast('Indo para a clareira final...');
+        }
+
+        function openGalleryOverview() {
+            const grid = document.getElementById('overview-cards-grid');
+            grid.innerHTML = '';
+
+            artworks.forEach((art, idx) => {
+                const card = document.createElement('div');
+                card.className = 'rounded-2xl bg-forestDark/90 border border-creamLight/15 overflow-hidden flex flex-col justify-between hover:border-neonLime/60 transition';
+                card.innerHTML = `
+                    <div>
+                        <div class="aspect-[4/3] w-full bg-nightBg overflow-hidden">
+                            <img src="${art.customImage || art.defaultDataUrl}" alt="${art.title}" class="w-full h-full object-cover">
+                        </div>
+                        <div class="p-4">
+                            <span class="text-[10px] uppercase tracking-[0.2em] text-neonLime font-semibold block mb-1">${art.phase}</span>
+                            <h3 class="font-serif text-xl text-creamLight font-semibold mb-1.5">${art.title}</h3>
+                            <p class="text-xs text-creamLight/75 line-clamp-3">${art.desc}</p>
+                        </div>
+                    </div>
+                    <div class="p-4 pt-0">
+                        <button onclick="jumpToTreeFromOverview(${idx})" class="w-full py-2 px-3 rounded-full bg-gradient-to-r from-leafGreen to-neonPurple text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer">
+                            <span>Ir até a árvore</span>
+                            <i data-lucide="compass" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+
+            lucide.createIcons();
+            const modal = document.getElementById('gallery-overview-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeGalleryOverview() {
+            const modal = document.getElementById('gallery-overview-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function jumpToTreeFromOverview(index) {
+            closeGalleryOverview();
+            focusOnArtwork(index);
+        }
+
+        function openLightboxFromDrawer() {
+            if (selectedArtworkIndex === null) return;
+            const art = artworks[selectedArtworkIndex];
+            document.getElementById('lightbox-img').src = art.customImage || art.defaultDataUrl;
+            document.getElementById('lightbox-title').textContent = art.title;
+            document.getElementById('lightbox-desc').textContent = art.desc;
+            const modal = document.getElementById('lightbox-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeLightbox() {
+            const modal = document.getElementById('lightbox-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('opacity-0', '-translate-y-3');
+            toast.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-3');
+                toast.classList.remove('opacity-100', 'translate-y-0');
+            }, 2600);
+        }
+
+        // Inicialização
+        window.addEventListener('DOMContentLoaded', () => {
+            loadSavedArtworks();
+            initThreeScene();
+
+            // Aplica imagens personalizadas salvas anteriormente nas molduras 3D
+            artworks.forEach((art, idx) => {
+                if (art.customImage) {
+                    applyCustomImageToTree(idx, art.customImage);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
